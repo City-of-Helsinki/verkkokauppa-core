@@ -23,4 +23,6 @@ public class Invoice {
     String city;
     @Field(type = FieldType.Keyword)
     String ovtId;
+    @Field(type = FieldType.Keyword)
+    String poNumber;
 }

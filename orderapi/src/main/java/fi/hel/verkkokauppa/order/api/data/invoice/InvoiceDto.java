@@ -22,4 +22,5 @@ public class InvoiceDto {
     String postcode;
     String city;
     String ovtId;
+    String poNumber;
 }

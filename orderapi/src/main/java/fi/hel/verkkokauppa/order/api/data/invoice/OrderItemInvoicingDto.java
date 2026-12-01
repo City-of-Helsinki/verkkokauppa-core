@@ -21,6 +21,7 @@ public class OrderItemInvoicingDto {
     private String customerAddress;
     private String customerPostcode;
     private String customerCity;
+    private String poNumber;
     private String material;
     private String orderType;
     private String salesOrg;
