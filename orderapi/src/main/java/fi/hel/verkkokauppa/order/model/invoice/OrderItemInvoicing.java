@@ -61,6 +61,9 @@ public class OrderItemInvoicing {
     String customerCity;
 
     @Field(type = FieldType.Text)
+    String poNumber;
+
+    @Field(type = FieldType.Text)
     String material;
     @Field(type = FieldType.Text)
     String orderType;
