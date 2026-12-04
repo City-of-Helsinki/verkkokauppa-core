@@ -173,6 +173,32 @@ public class SubscriptionController {
 		}
 	}
 
+	// KYV-1438 only one subscription created for invoice subscription
+	@GetMapping(value = "/subscription/create-one-from-order", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Subscription> createSingleSubscriptionFromOrderId(@RequestParam(value = "orderId") String orderId,
+																			 @RequestParam(value = "userId") String userId) {
+		try {
+			Order foundOrder = orderService.findByIdValidateByUser(orderId, userId);
+			OrderAggregateDto dto = orderService.getOrderWithItems(foundOrder.getOrderId());
+			String subscriptionId = createSubscriptionsFromOrderCommand.createOneFromOrder(dto);
+			Subscription subscription = subscriptionService.findById(subscriptionId);
+
+			// KYV-1438 for invoice subscription send subscription created event
+			subscriptionService.triggerSubscriptionCreatedEvent(subscription);
+
+			return ResponseEntity.status(HttpStatus.CREATED).body(subscription);
+		} catch (CommonApiException cae) {
+			throw cae;
+		} catch (Exception e) {
+			log.error("Exception on creating Subscription order from order", e);
+			throw new CommonApiException(
+					HttpStatus.INTERNAL_SERVER_ERROR,
+					new Error("failed-to-create-subscription-from-order",
+							"Failed to create subscription from order [" + orderId + "]")
+			);
+		}
+	}
+
 	@GetMapping(value = "/subscription/get-card-token", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<String> getSubscriptionCardToken(@RequestParam(value = "id") String id, @RequestParam(value = "userId") String userId) {
 		try {

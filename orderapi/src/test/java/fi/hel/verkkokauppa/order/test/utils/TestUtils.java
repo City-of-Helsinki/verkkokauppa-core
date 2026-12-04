@@ -200,12 +200,13 @@ public class TestUtils extends DummyData {
         Order order = generateDummyOrder();
 
         order.setEndDate(LocalDateTime.now().plusMonths(1));
-
+        order.setInvoicingDate(LocalDateTime.now().toLocalDate());
+        order.setType("subscription");
 
         order.setNamespace("venepaikat");
         order.setCustomerEmail(UUID.randomUUID().toString() + "@hiq.fi");
         List<OrderItem> orderItems = generateDummyOrderItemList(order, itemCount);
-        for( int i=o; i<itemCount; i++ ){
+        for( int i=0; i<itemCount; i++ ){
             orderItems.get(i).setPeriodFrequency(periodFrequency);
             orderItems.get(i).setPeriodUnit(periodUnit);
             orderItems.get(i).setPeriodCount(periodCount);

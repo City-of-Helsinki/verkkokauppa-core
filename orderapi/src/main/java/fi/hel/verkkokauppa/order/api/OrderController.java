@@ -303,7 +303,8 @@ public class OrderController {
             orderId = invoice.getOrderId();
             Order order = orderService.findByIdValidateByUser(orderId, invoice.getUserId());
 
-            if (!changesToOrderAllowed(order) || Objects.equals(order.getType(), OrderType.SUBSCRIPTION)) {
+            // KYV-1438 invoicing info allowed for invoicing subscription
+            if (!changesToOrderAllowed(order) || (Objects.equals(order.getType(), OrderType.SUBSCRIPTION) && order.getInvoicingDate() == null)) {
                 log.warn("setting invoice to order rejected, orderId: " + orderId);
                 throw new CommonApiException(
                         HttpStatus.FORBIDDEN,

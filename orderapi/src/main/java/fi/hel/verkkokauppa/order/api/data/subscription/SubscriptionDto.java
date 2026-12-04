@@ -13,6 +13,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,7 @@ public class SubscriptionDto extends BaseIdentifiableDto implements Serializable
     private LocalDateTime billingStartDate; // (created from orderitems.billingStartDate)
     private LocalDateTime endDate;
     private LocalDateTime renewalDate;
+    private LocalDate invoicingDate;
     // User data
     private String user;
     private String namespace;

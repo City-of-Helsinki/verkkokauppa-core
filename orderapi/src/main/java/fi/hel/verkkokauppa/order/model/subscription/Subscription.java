@@ -169,6 +169,9 @@ public class Subscription implements Identifiable, Customer, IdentifiableUser, O
 	@Field(type = FieldType.Text)
 	String priceGross;
 
+	@Field(type = FieldType.Date, format = DateFormat.date)
+	LocalDate invoicingDate;
+
 //	@Field(type = FieldType.Date, format = DateFormat.date)
 //	private LocalDate paidThroughDate;
 

@@ -832,7 +832,7 @@ class OrderServiceTest extends TestUtils {
         String productId = createMockProductMapping("venepaikat",firstMerchantIdFromNamespace);
         JSONObject response = createMockAccountingForProductId(productId);
 
-        ResponseEntity<OrderAggregateDto> orderResponse = generateSubscriptionOrderData(1, 1L, Period.DAILY, 2, true, productId);
+        ResponseEntity<OrderAggregateDto> orderResponse = generateInvoiceSubscriptionOrderData(2, 1L, Period.DAILY, 2, true, productId);
         OrderDto order = Objects.requireNonNull(orderResponse.getBody()).getOrder();
         log.info("Created order with merchantId: {}", firstMerchantIdFromNamespace);
         log.info("Kassa URL: {}", "https://localhost:3000/" + order.getOrderId() + "?user=" + order.getUser());

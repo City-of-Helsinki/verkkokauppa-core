@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -45,6 +46,7 @@ public class CreateSubscriptionsFromOrderCommand {
 		if (!canCreateFromOrder(orderAggregateDto)) {
 			throw new IllegalArgumentException("Can't create subscription order from this order.");
 		}
+		log.info("SUBSCRIPTION create from order");
 
 		Set<String> idList = new HashSet<>();
 
@@ -68,6 +70,30 @@ public class CreateSubscriptionsFromOrderCommand {
 		return idList;
 	}
 
+	// KYV-1438 only one subscription created for invoice subscription
+	public String createOneFromOrder(OrderAggregateDto orderAggregateDto) {
+		if (!canCreateFromOrder(orderAggregateDto)) {
+			throw new IllegalArgumentException("Can't create subscription order from this order.");
+		}
+
+		log.info("SUBSCRIPTION create ONE from order");
+
+		OrderItemDto orderItemDto = orderAggregateDto.getItems().get(0);
+
+		SubscriptionDto subscriptionDto = new SubscriptionDto();
+
+		OrderDto orderDto = orderAggregateDto.getOrder();
+		copyOrderFieldsToSubscription(orderDto, subscriptionDto);
+		copyOrderFieldsToInvoiceSubscription(orderDto, orderAggregateDto.getItems(), subscriptionDto);
+		subscriptionDto.setInvoicingDate(orderDto.getInvoicingDate());
+		String id = createSubscriptionCommand.create(subscriptionDto);
+		copyOrderItemMetaFieldsToSubscription(orderItemDto, id);
+
+		orderService.linkToSubscription(orderDto.getOrderId(), orderDto.getUser(), id);
+
+		return id;
+	}
+
 	private void copyOrderFieldsToSubscription(OrderDto order, SubscriptionDto subscriptionDto) {
 		// User fields
 		subscriptionDto.setUser(order.getUser());
@@ -80,6 +106,31 @@ public class CreateSubscriptionsFromOrderCommand {
 
 		// Adds relation to order
 		subscriptionDto.setOrderId(order.getOrderId());
+	}
+
+	// KYV-1438 only one subscription created for invoice subscription
+	private void copyOrderFieldsToInvoiceSubscription(OrderDto order, List<OrderItemDto> orderItems, SubscriptionDto subscriptionDto) {
+
+		// Product data
+		OrderItemDto orderItem = orderItems.get(0);
+		subscriptionDto.setProductId(orderItem.getProductId());
+		subscriptionDto.setProductName(orderItem.getProductName());
+		subscriptionDto.setProductLabel(orderItem.getProductLabel());
+		subscriptionDto.setProductDescription(orderItem.getProductDescription());
+		// needed for validation to pass
+		subscriptionDto.setQuantity(orderItem.getQuantity());
+		// used to creating subscription id
+		subscriptionDto.setOrderItemId(orderItem.getOrderItemId());
+
+		// Period data
+		subscriptionDto.setPeriodFrequency(orderItem.getPeriodFrequency());
+		subscriptionDto.setPeriodUnit(orderItem.getPeriodUnit());
+		subscriptionDto.setPeriodCount(orderItem.getPeriodCount());
+
+		// Date data
+		subscriptionDto.setStartDate(order.getCreatedAt());
+		// Relation data
+		subscriptionDto.setMerchantId(orderItem.getMerchantId());
 	}
 
 	private void copyOrderItemFieldsToSubscription(OrderItemDto orderItem, SubscriptionDto subscriptionDto) {
