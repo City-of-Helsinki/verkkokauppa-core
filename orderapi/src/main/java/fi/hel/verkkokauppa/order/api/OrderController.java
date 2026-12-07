@@ -53,8 +53,10 @@ import org.springframework.web.bind.annotation.*;
 import javax.validation.ConstraintViolationException;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -125,7 +127,9 @@ public class OrderController {
             }
             LocalDate invoicingDate = null;
             if (invoicingDateString != null) {
-                invoicingDate = LocalDate.parse(invoicingDateString);
+                invoicingDate = Instant.parse(invoicingDateString)
+                        .atZone(ZoneOffset.UTC)
+                        .toLocalDate();
             }
             String type = null;
             if (typeString != null) {
