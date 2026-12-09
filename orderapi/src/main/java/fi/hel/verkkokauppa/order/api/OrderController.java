@@ -116,7 +116,7 @@ public class OrderController {
                                                          @RequestParam(value = "user") String user,
                                                          @RequestParam(required = false, value = "lastValidPurchaseDateTime") String lastValidPurchaseDateTime,
                                                          @Parameter(description = "Order type", schema = @Schema(allowableValues = {"order", "subscription"}))
-                                                            @RequestParam(required = false) String typeString,
+                                                            @RequestParam(required = false) String type,
                                                          @Parameter(description = "Date format yyyy-MM-dd")
                                                             @RequestParam(required = false, value = "invoicingDate") String invoicingDateString
     ) {
@@ -131,11 +131,13 @@ public class OrderController {
                         .atZone(ZoneOffset.UTC)
                         .toLocalDate();
             }
-            String type = null;
-            if (typeString != null) {
-                type = typeString.toLowerCase();
+            String typeString = null;
+            if (type != null) {
+                typeString = type.toLowerCase();
             }
-            Order order = orderService.createByParams(namespace, user, formattedLastValidPurchaseDateTime, type, invoicingDate);
+            log.debug("Creating order without items. Type: " + type );
+
+            Order order = orderService.createByParams(namespace, user, formattedLastValidPurchaseDateTime, typeString, invoicingDate);
             String orderId = order.getOrderId();
             return orderAggregateDto(orderId);
 
@@ -642,6 +644,12 @@ public class OrderController {
     }
 
     private TotalsDto validateOrderTotalsExist(Order order) {
+
+        if( order.getInvoicingDate() != null && order.getType() != null && order.getType().equals(OrderType.SUBSCRIPTION) ){
+            log.debug("Invoicing subscription order does not need items. Not validating totals for order: " + order.getOrderId() );
+            return null;
+        }
+
         TotalsDto totalsDto = TotalsDto.builder()
         .priceNet(new BigDecimal(order.getPriceNet()))
         .priceVat(new BigDecimal(order.getPriceVat()))

@@ -78,8 +78,6 @@ public class CreateSubscriptionsFromOrderCommand {
 
 		log.info("SUBSCRIPTION create ONE from order");
 
-		OrderItemDto orderItemDto = orderAggregateDto.getItems().get(0);
-
 		SubscriptionDto subscriptionDto = new SubscriptionDto();
 
 		OrderDto orderDto = orderAggregateDto.getOrder();
@@ -87,7 +85,11 @@ public class CreateSubscriptionsFromOrderCommand {
 		copyOrderFieldsToInvoiceSubscription(orderDto, orderAggregateDto.getItems(), subscriptionDto);
 		subscriptionDto.setInvoicingDate(orderDto.getInvoicingDate());
 		String id = createSubscriptionCommand.create(subscriptionDto);
-		copyOrderItemMetaFieldsToSubscription(orderItemDto, id);
+
+		if(orderAggregateDto.getItems() != null && orderAggregateDto.getItems().size() > 0) {
+			OrderItemDto orderItemDto = orderAggregateDto.getItems().get(0);
+			copyOrderItemMetaFieldsToSubscription(orderItemDto, id);
+		}
 
 		orderService.linkToSubscription(orderDto.getOrderId(), orderDto.getUser(), id);
 
@@ -111,26 +113,34 @@ public class CreateSubscriptionsFromOrderCommand {
 	// KYV-1438 only one subscription created for invoice subscription
 	private void copyOrderFieldsToInvoiceSubscription(OrderDto order, List<OrderItemDto> orderItems, SubscriptionDto subscriptionDto) {
 
-		// Product data
-		OrderItemDto orderItem = orderItems.get(0);
-		subscriptionDto.setProductId(orderItem.getProductId());
-		subscriptionDto.setProductName(orderItem.getProductName());
-		subscriptionDto.setProductLabel(orderItem.getProductLabel());
-		subscriptionDto.setProductDescription(orderItem.getProductDescription());
-		// needed for validation to pass
-		subscriptionDto.setQuantity(orderItem.getQuantity());
-		// used to creating subscription id
-		subscriptionDto.setOrderItemId(orderItem.getOrderItemId());
-
-		// Period data
-		subscriptionDto.setPeriodFrequency(orderItem.getPeriodFrequency());
-		subscriptionDto.setPeriodUnit(orderItem.getPeriodUnit());
-		subscriptionDto.setPeriodCount(orderItem.getPeriodCount());
+		// Product data, if has items
+		if(orderItems != null && orderItems.size() > 0) {
+			OrderItemDto orderItem = orderItems.get(0);
+			subscriptionDto.setProductId(orderItem.getProductId());
+			subscriptionDto.setProductName(orderItem.getProductName());
+			subscriptionDto.setProductLabel(orderItem.getProductLabel());
+			subscriptionDto.setProductDescription(orderItem.getProductDescription());
+			// needed for validation to pass
+			subscriptionDto.setQuantity(orderItem.getQuantity());
+			// used to creating subscription id
+			subscriptionDto.setOrderItemId(orderItem.getOrderItemId());
+			// Period data
+			subscriptionDto.setPeriodFrequency(orderItem.getPeriodFrequency());
+			subscriptionDto.setPeriodUnit(orderItem.getPeriodUnit());
+			subscriptionDto.setPeriodCount(orderItem.getPeriodCount());
+			// Relation data
+			subscriptionDto.setMerchantId(orderItem.getMerchantId());
+		} else {
+			// in case we have no order items as in invoice subscriptions
+			// needed for validation to pass
+			subscriptionDto.setQuantity(1);
+			// used to creating subscription id
+			subscriptionDto.setOrderItemId(order.getOrderId());
+		}
 
 		// Date data
 		subscriptionDto.setStartDate(order.getCreatedAt());
-		// Relation data
-		subscriptionDto.setMerchantId(orderItem.getMerchantId());
+
 	}
 
 	private void copyOrderItemFieldsToSubscription(OrderItemDto orderItem, SubscriptionDto subscriptionDto) {
