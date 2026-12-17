@@ -28,4 +28,8 @@ public class OrderDto {
 
 	private String subscriptionId;
 	private LocalDate accounted;
+	private LocalDate invoicingDate;
+
+	private InvoiceDto invoice;
+
 }

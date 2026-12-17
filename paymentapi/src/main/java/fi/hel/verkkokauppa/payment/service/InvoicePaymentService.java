@@ -1,6 +1,7 @@
 package fi.hel.verkkokauppa.payment.service;
 
 import fi.hel.verkkokauppa.common.constants.OrderType;
+import fi.hel.verkkokauppa.common.elastic.search.SearchService;
 import fi.hel.verkkokauppa.common.error.CommonApiException;
 import fi.hel.verkkokauppa.common.error.Error;
 import fi.hel.verkkokauppa.common.rest.CommonServiceConfigurationClient;
@@ -18,15 +19,20 @@ import fi.hel.verkkokauppa.payment.repository.PaymentItemRepository;
 import fi.hel.verkkokauppa.payment.repository.PaymentRepository;
 import fi.hel.verkkokauppa.payment.util.PaymentUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.elasticsearch.index.query.BoolQueryBuilder;
+import org.elasticsearch.index.query.QueryBuilders;
+import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Slf4j
@@ -35,15 +41,25 @@ public class InvoicePaymentService {
     private final PayerRepository payerRepository;
     private final PaymentItemRepository paymentItemRepository;
     private Environment env;
-    private CommonServiceConfigurationClient commonServiceConfigurationClient;
+    private final CommonServiceConfigurationClient commonServiceConfigurationClient;
+    private final OnlinePaymentService onlinePaymentService;
+    private final SearchService searchService;
 
     @Autowired
-    InvoicePaymentService(PaymentRepository paymentRepository, PayerRepository payerRepository, PaymentItemRepository paymentItemRepository, Environment env, CommonServiceConfigurationClient commonServiceConfigurationClient) {
+    InvoicePaymentService(PaymentRepository paymentRepository,
+                          PayerRepository payerRepository,
+                          PaymentItemRepository paymentItemRepository,
+                          Environment env,
+                          CommonServiceConfigurationClient commonServiceConfigurationClient,
+                          OnlinePaymentService onlinePaymentService,
+                          SearchService searchService) {
         this.paymentRepository = paymentRepository;
         this.payerRepository = payerRepository;
         this.paymentItemRepository = paymentItemRepository;
         this.env = env;
         this.commonServiceConfigurationClient = commonServiceConfigurationClient;
+        this.onlinePaymentService = onlinePaymentService;
+        this.searchService = searchService;
     }
 
     public Payment createFromOrder(GetPaymentRequestDataDto dto) {
@@ -152,8 +168,8 @@ public class InvoicePaymentService {
         payerRepository.save(payer);
     }
 
-    public String getPaymentUrl(Payment payment) {
-        return env.getRequiredProperty("invoice_payment_url") + "?orderId=" + payment.getOrderId() + "&user=" + payment.getUserId();
+    public String getPaymentUrl(String orderId, String userId) {
+        return env.getRequiredProperty("invoice_payment_url") + "?orderId=" + orderId + "&user=" + userId;
     }
 
     public boolean validatePayment(Payment payment) {
@@ -174,5 +190,61 @@ public class InvoicePaymentService {
         boolean isAuthorized = false;
 
         return new PaymentReturnDto(isValid, isPaymentPaid, canRetry, isAuthorized);
+    }
+
+    public Payment findInvoicePaymentByIdValidateByUser(String namespace, String orderId, String userId) throws IOException {
+        Payment payment = this.onlinePaymentService.getPaymentForOrder(orderId);
+        if (payment == null) {
+            // KYV-1438 invoice subscription has no payment yet
+            OrderDto order = this.getInvoiceOrder(orderId);
+
+            if(Objects.equals(order.getType(), "subscription") && order.getInvoice() != null ){
+                // this is invoice subscription, no payment is ok. Just return
+                log.debug("This was new invoice subscription, no payment needed yet. OrderId: " + orderId);
+                return null;
+            }
+            // not invoice subscription. Throw error for missing payment
+            log.debug("no returnable payment, orderId: " + orderId);
+            Error error = new Error("payment-not-found-from-backend", "paid or payable payment with order id [" + orderId + "] not found from backend");
+            throw new CommonApiException(HttpStatus.NOT_FOUND, error);
+        }
+
+        String paymentUserId = payment.getUserId();
+        if (!paymentUserId.equals(userId)) {
+            log.error("unauthorized attempt to load payment, userId does not match");
+            Error error = new Error("payment-not-found-from-backend", "payment with order id [" + orderId + "] and user id ["+ userId +"] not found from backend");
+            throw new CommonApiException(HttpStatus.NOT_FOUND, error);
+        }
+
+        return payment;
+    }
+
+    // KYV-1438 get order to check if this is invoice subscription
+    public OrderDto getInvoiceOrder(String orderId) throws IOException {
+        SearchSourceBuilder ordersQueryBuilder = new SearchSourceBuilder();
+        BoolQueryBuilder ordersQuery = QueryBuilders.boolQuery();
+
+        ordersQueryBuilder.query(QueryBuilders.matchPhraseQuery("orderId", orderId));
+
+        try {
+            List<OrderDto> orders = searchService.searchAcrossIndexes(
+                    List.of("orders"),
+                    ordersQueryBuilder,
+                    OrderDto.class
+            );
+
+            // one and only one order should be received
+            if(orders == null || orders.size() != 1){
+                log.debug("invoice order was not found with orderId: " + orderId);
+                Error error = new Error("invoice-order-not-found", "invoice order with order id [" + orderId + "] not found from backend");
+                throw new CommonApiException(HttpStatus.NOT_FOUND, error);
+            }
+            return orders.get(0);
+        } catch(Exception e){
+
+            log.error("Error while getting order orderId: " + orderId, e);
+
+            throw e;
+        }
     }
 }

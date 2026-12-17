@@ -558,7 +558,8 @@ class PaytrailRefundPaymentControllerTest extends PaytrailPaymentCreator {
                         "2",
                         "20",
                         null,
-
+                        null,
+                        null,
                         null
                      ),
                 items,

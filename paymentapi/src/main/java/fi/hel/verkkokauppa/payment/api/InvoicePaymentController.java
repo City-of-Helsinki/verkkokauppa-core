@@ -25,6 +25,8 @@ public class InvoicePaymentController {
 	@Autowired
 	private OnlinePaymentService onlinePaymentService;
 
+
+
 	@PostMapping(value = "/payment/invoice/createFromOrder", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Payment> createPaymentFromOrder(@RequestBody GetPaymentRequestDataDto dto) {
 		try {
@@ -48,8 +50,10 @@ public class InvoicePaymentController {
 			@RequestParam(value = "userId") String userId
 	) {
 		try {
-			Payment payment = onlinePaymentService.findByIdValidateByUser(namespace, orderId, userId);
-			String paymentUrl = service.getPaymentUrl(payment);
+			// check if payment exists
+			service.findInvoicePaymentByIdValidateByUser(namespace, orderId, userId);
+			// create payment url
+			String paymentUrl = service.getPaymentUrl(orderId, userId);
 			return ResponseEntity.status(HttpStatus.OK).body(paymentUrl);
 		} catch (CommonApiException cae) {
 			throw cae;
