@@ -263,6 +263,15 @@ public class SubscriptionController {
 	public ResponseEntity<SubscriptionIdsDto> paymentPaidEventCallback(@RequestBody PaymentMessage message) {
 		log.debug("subscription-api received PAYMENT_PAID event for paymentId: " + message.getPaymentId());
 
+		// KYV-1438 - if this is subscription invoice subscription should already have been created before this order was paid
+		Order order = orderService.findById(message.getOrderId());
+		if( order.getInvoicingDate() != null && order.getInvoice() != null ){
+			// without token, assuming this is invoice subscription
+			log.debug("subscription-api received PAYMENT_PAID without card token so must have been invoice subscription. Skipping subscription creation for orderId: " + message.getOrderId());
+			return null;
+		}
+
+
 		SubscriptionIdsDto dto = createSubscriptionsFromOrderId(message.getOrderId(), message.getUserId()).getBody();
 		// TODO Method invocation 'getSubscriptionIds' may produce 'NullPointerException'
 		subscriptionService.afterFirstPaymentPaidEventActions(dto.getSubscriptionIds(), message);
