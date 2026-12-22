@@ -23,4 +23,7 @@ public class ProductInvoicing {
 
     @Field(type = FieldType.Text)
     private String orderType;
+
+    @Field(type = FieldType.Text)
+    private String invoicingContactInfo;
 }

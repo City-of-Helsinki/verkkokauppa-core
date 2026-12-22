@@ -89,6 +89,7 @@ public class OrderInvoicingControllerTest extends DummyData {
         OrderItemInvoicingDto dto1 = new OrderItemInvoicingDto();
         dto1.setOrderItemId(i1.getOrderItemId());
         dto1.setMaterial("material");
+        dto1.setInvoicingContactInfo("kauppias@testikauppias.fi");
         ArrayList<OrderItemInvoicingDto> dtos = new ArrayList<>();
         dtos.add(dto1);
 
@@ -108,6 +109,7 @@ public class OrderInvoicingControllerTest extends DummyData {
         assertNotNull(dto);
         toBeDeletedOrderItemInvoicingById.add(dto.getOrderItemId());
         assertEquals(dto.getMaterial(), "material");
+        assertEquals(dto.getInvoicingContactInfo(), "kauppias@testikauppias.fi");
         assertEquals(dto.getOrderItemId(), dto1.getOrderItemId());
         assertNotNull(dto.getCreatedAt());
         assertNotNull(dto.getUpdatedAt());

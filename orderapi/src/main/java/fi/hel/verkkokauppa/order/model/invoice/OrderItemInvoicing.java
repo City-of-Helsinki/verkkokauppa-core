@@ -71,6 +71,8 @@ public class OrderItemInvoicing {
     String salesOrg;
     @Field(type = FieldType.Text)
     String salesOffice;
+    @Field(type = FieldType.Text)
+    String invoicingContactInfo;
 
     @Field(type = FieldType.Text)
     String materialDescription;

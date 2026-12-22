@@ -9,4 +9,5 @@ public class ProductInvoicingDto {
     private String salesOffice;
     private String material;
     private String orderType;
+    private String invoicingContactInfo;
 }
