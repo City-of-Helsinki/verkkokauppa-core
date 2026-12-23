@@ -38,8 +38,10 @@ public class SalesOrder {
     private String salesDistrict;
     @JacksonXmlProperty(localName = "HiddenText")
     private String hiddenText;
-    @JacksonXmlProperty(localName = "BillText")
-    private String billText;
+    @JacksonXmlProperty(localName = "BillTextL1")
+    private String billTextL1;
+    @JacksonXmlProperty(localName = "BillTextL2")
+    private String billTextL2;
     @JacksonXmlProperty(localName = "ReferenceText")
     private String referenceText;
     @JacksonXmlProperty(localName = "PMNTTERM")

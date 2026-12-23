@@ -73,23 +73,26 @@ public class OrderInvoicingController {
             if (orderItemInvoicings.isEmpty()) {
                 return ResponseEntity.ok().build();
             }
-            SalesOrderContainer salesOrderContainer = invoicingExportService.generateSalesOrderContainer(orderItemInvoicings);
+            List<OrderItemInvoicing> successfulInvoicings = new ArrayList<>();
+            SalesOrderContainer salesOrderContainer = invoicingExportService.generateSalesOrderContainer(orderItemInvoicings, successfulInvoicings);
             String xml = invoicingExportService.salesOrderContainerToXml(salesOrderContainer);
 
             String xmlFileName = invoicingExportService.getSalesOrderContainerFilename(salesOrderContainer);
             // save xml to elasticsearch
-            invoiceXmlService.save(xmlFileName,xml);
+            invoiceXmlService.save(xmlFileName, xml);
 
             log.info(xml);
             fileExportService.export(SAP.Interface.INVOICING, xml, xmlFileName);
             invoicingExportService.copyExportedDataToOrderItems(salesOrderContainer);
-            orderItemInvoicingService.markInvoicingsInvoiced(orderItemInvoicings);
+            if (!successfulInvoicings.isEmpty()) {
+                orderItemInvoicingService.markInvoicingsInvoiced(successfulInvoicings);
+            }
             JSONObject invoicedEmail = invoicingExportService.generateInvoicedEmail(salesOrderContainer);
             invoicingExportService.sendInvoicedEmail(invoicedEmail);
             saveHistoryService.saveInvoicedEmailHistory(invoicedEmail);
             return ResponseEntity.ok().build();
         } catch (Exception e) {
-            log.error("failed to export invoicings", e);
+            log.warn("failed to export invoicings", e);
             sendNotificationService.sendErrorNotification(
                     "Endpoint: /invoicing/export. Failed to export invoicings to SAP",
                     e

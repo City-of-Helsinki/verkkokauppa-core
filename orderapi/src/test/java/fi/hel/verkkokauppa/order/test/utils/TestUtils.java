@@ -502,6 +502,7 @@ public class TestUtils extends DummyData {
         productAccounting.put("salesOffice", "salesOffice");
         productAccounting.put("material", "material");
         productAccounting.put("orderType", "orderType");
+        productAccounting.put("invoicingContactInfo", "kauppias@testikauppias.fi");
 
         JSONObject jsonResponse = restServiceClient.makePostCall(
                 serviceUrls.getProductServiceUrl() + "/product/invoicing",

@@ -1,6 +1,5 @@
 package fi.hel.verkkokauppa.order.service.invoice;
 
-import com.alibaba.fastjson.JSON;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
@@ -9,18 +8,21 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import fi.hel.verkkokauppa.common.configuration.ServiceUrls;
 import fi.hel.verkkokauppa.common.error.CommonApiException;
 import fi.hel.verkkokauppa.common.id.IncrementId;
+import fi.hel.verkkokauppa.common.queue.service.SendNotificationService;
 import fi.hel.verkkokauppa.common.rest.RestServiceClient;
 import fi.hel.verkkokauppa.common.service.PriceConversionService;
 import fi.hel.verkkokauppa.order.api.data.invoice.xml.LineItem;
 import fi.hel.verkkokauppa.order.api.data.invoice.xml.Party;
 import fi.hel.verkkokauppa.order.api.data.invoice.xml.SalesOrder;
 import fi.hel.verkkokauppa.order.api.data.invoice.xml.SalesOrderContainer;
+import fi.hel.verkkokauppa.order.model.Order;
 import fi.hel.verkkokauppa.order.model.OrderItem;
 import fi.hel.verkkokauppa.order.model.OrderItemMeta;
 import fi.hel.verkkokauppa.order.model.invoice.OrderItemInvoicing;
 import fi.hel.verkkokauppa.order.model.invoice.OrderItemInvoicingStatus;
 import fi.hel.verkkokauppa.order.repository.jpa.OrderItemRepository;
 import fi.hel.verkkokauppa.order.service.order.OrderItemMetaService;
+import fi.hel.verkkokauppa.order.service.order.OrderService;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +33,6 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -55,6 +56,12 @@ public class InvoicingExportService {
 
     @Value("${invoice.notification.email}")
     String invoicedEmailRecipients;
+
+    @Autowired
+    private OrderService orderService;
+
+    @Autowired
+    private SendNotificationService sendNotificationService;
 
     @Autowired
     public InvoicingExportService(IncrementId incrementId, OrderItemRepository orderItemRepository, RestServiceClient restServiceClient, ServiceUrls serviceUrls, OrderItemMetaService orderItemMetaService, PriceConversionService priceConversionService) {
@@ -90,7 +97,7 @@ public class InvoicingExportService {
 
     private boolean productInvoicingAreEqual(SalesOrder salesOrder, OrderItemInvoicing item) {
         return salesOrder.getOrderType().equals(item.getOrderType()) && salesOrder.getSalesOrg().equals(item.getSalesOrg()) &&
-                salesOrder.getSalesOffice().equals(item.getSalesOffice()) && salesOrder.getPoNumber().equals(item.getOrderIncrementId());
+                salesOrder.getSalesOffice().equals(item.getSalesOffice()) && salesOrder.getReferenceText().equals(item.getOrderIncrementId());
     }
 
     private String truncate(String str, int length) {
@@ -101,7 +108,7 @@ public class InvoicingExportService {
         }
     }
 
-    public SalesOrderContainer generateSalesOrderContainer(List<OrderItemInvoicing> orderItemInvoicings) throws IOException {
+    public SalesOrderContainer generateSalesOrderContainer(List<OrderItemInvoicing> orderItemInvoicings, List<OrderItemInvoicing> successfulInvoicings) throws IOException {
         log.info("order item invoicings to sales order container: {}", orderItemInvoicings);
         SalesOrderContainer salesOrderContainer = new SalesOrderContainer();
         List<SalesOrder> salesOrders = new ArrayList<>();
@@ -115,7 +122,31 @@ public class InvoicingExportService {
             salesOrder.setOrderType(items.get(0).getOrderType());
             salesOrder.setSalesOrg(items.get(0).getSalesOrg());
             salesOrder.setSalesOffice(items.get(0).getSalesOffice());
-            salesOrder.setPoNumber(items.get(0).getOrderIncrementId());
+
+            // poNumber: "PONumber / LastName FirstName" or "LastName FirstName"
+            Order order = orderService.findById(items.get(0).getOrderId());
+            if (order == null) {
+                log.error("failed to get order with id [" + items.get(0).getOrderId() + "] for creating invoice");
+                sendNotificationService.sendErrorNotification("Failed to get order with id [" + items.get(0).getOrderId() + "] from database required for creating an invoice. ",
+                        "Order is null. There might have been a hiccup in the network/elasticsearch connection.",
+                        "Warning - Failed to get order from database for creating invoice");
+                continue;
+            }
+            String customerFirstName = order.getCustomerFirstName();
+            String customerLastName = order.getCustomerLastName();
+            StringBuilder builder = new StringBuilder();
+            if (items.get(0).getPoNumber() != null && !items.get(0).getPoNumber().isEmpty()) {
+                builder.append(items.get(0).getPoNumber());
+                builder.append(" / ");
+            }
+            builder.append(customerLastName);
+            builder.append(" ");
+            builder.append(customerFirstName);
+            salesOrder.setPoNumber(builder.toString());
+
+            salesOrder.setBillTextL1("Laskun sisältöä koskevissa kysymyksissä voit olla yhteydessä ");
+            salesOrder.setBillTextL2(items.get(0).getInvoicingContactInfo());
+            salesOrder.setReferenceText(items.get(0).getOrderIncrementId());
 
             Party customer = orderItemInvoicingToParty(items.get(0), false);
 
@@ -154,6 +185,7 @@ public class InvoicingExportService {
             salesOrder.setReference(Long.toString(incrementId.generateInvoicingIncrementId()));
             salesOrder.setBillingDate(billingDate != null ? billingDate : LocalDate.now());
             salesOrders.add(salesOrder);
+            successfulInvoicings.add(items.get(0));
         }
         salesOrderContainer.setSalesOrders(salesOrders);
         return salesOrderContainer;

@@ -26,6 +26,7 @@ public class OrderItemInvoicingDto {
     private String orderType;
     private String salesOrg;
     private String salesOffice;
+    private String invoicingContactInfo;
     private String materialDescription;
     private Integer quantity;
     private String unit;
